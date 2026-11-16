@@ -1,0 +1,41 @@
+# Decisions
+
+## Text spec in TOML
+- Problem: Claude needs a format it can write and I can read and fix.
+- Options: JSON, TOML, an image file.
+- Choice: TOML. Multi-line strings show the pixel rows as a picture, and comments are allowed.
+- Trade-off: one more crate (`toml`) than JSON through `serde_json` would need.
+
+## Palette keeps file order
+- Problem: the toml crate sorts table keys by default, which would reorder the colours and the 1 to 0 editor keys.
+- Choice: turn on the crate's `preserve_order` feature.
+- Trade-off: pulls in `indexmap`.
+
+## Symmetric rows hold only the source half
+- Problem: writing both halves of a symmetric sprite doubles the chance of a mismatch.
+- Choice: rows hold the left or top half and the renderer mirrors it. The editor paints mirrored pixels too, so the saved half matches what's on screen.
+- Trade-off: a symmetric sprite can't have a one-off asymmetric pixel. Switch to `none` for that.
+
+## minifb for the editor
+- Problem: the editor needs a window, a pixel buffer, keys and the mouse.
+- Options: minifb, pixels with winit, a GUI toolkit.
+- Choice: minifb. It's a software framebuffer with no GPU setup, and the CLI commands never open it.
+- Trade-off: no text drawing, so the status goes in the window title. Closing with the X button can't be cancelled, so unsaved changes print a warning instead.
+
+## Hand-written argument parsing
+- Problem: five commands and two flags.
+- Choice: `std::env::args` with a small match instead of `clap`.
+- Trade-off: no generated help or shell completion.
+
+## Saves rewrite the file
+- Problem: editing TOML in place while keeping comments needs `toml_edit`.
+- Choice: the editor writes a fresh spec with `spec::to_toml`.
+- Trade-off: comments are lost on save.
+
+## Errors are strings
+- Problem: every error ends up printed once as `error: ...` and nothing branches on its kind.
+- Choice: fallible functions return `Result<T, String>` with a message that names the file, frame, row or column.
+- Trade-off: callers can't match on error types. Worth changing if something ever needs to recover from one kind.
+
+## Clean-room build
+rx (cloudhead/rx) is GPL-3.0. Only its public README and guide were allowed as a reference for ideas. None of its source was read or copied.
