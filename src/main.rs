@@ -1,4 +1,5 @@
-use spritegen::{render, spec};
+use spritegen::editor::Editor;
+use spritegen::{render, spec, window};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -102,6 +103,10 @@ fn run(args: Args) -> Result<(), String> {
             render::write_gif(&out, &sprite, args.scale)?;
             println!("wrote {} ({} frames)", out.display(), sprite.frames.len());
             Ok(())
+        }
+        "edit" => {
+            let zoom = window::fit_zoom(sprite.width, sprite.height);
+            window::run(&args.spec, Editor::new(sprite, zoom))
         }
         other => Err(format!("unknown command \"{other}\"\n\n{USAGE}")),
     }
