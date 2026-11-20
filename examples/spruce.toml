@@ -1,5 +1,5 @@
-size = [32, 32]
-fps = 4
+size = [32, 36]
+fps = 3
 
 [palette]
 "." = "transparent"
@@ -10,13 +10,96 @@ fps = 4
 "S" = "#d9a08a"
 "e" = "#2aa8c8"
 "w" = "#ffffff"
-"c" = "#2ee6f0"
-"C" = "#1a94b0"
-"b" = "#26222f"
+"c" = "#12d8f5"
+"C" = "#0b86b8"
+"h" = "#8ef4ff"
+"b" = "#1c1a26"
 "m" = "#c0304a"
 
 [[frames]]
-name = "point"
+name = "open-1"
+rows = """
+..........k..k...k..............
+.........kgkkgk.kgk.............
+........kggkggkkggk.k...........
+.....k.kgggggggggggkgk..........
+.....kkgggggggggggggggk.........
+....kggggGgggggggggGgggk........
+...kgggGgggggGggggggGggk........
+...kggGggggggGGgggggGgGgk.......
+...kgGggsgggGsggggGgsggGk.......
+...kgGgsssgGsssgGssssgsGk.......
+...kgGsssssssssssssssssGk.......
+...kgGsskkksssssskkksssGk.......
+...kgGsskeekssssskeekssGk.......
+...kgGsskewkssssskewkssGk.kkkkkk
+...kgGssskkssssssskksssGkksssssk
+...kgGsssssskkkkkssssssGkksskkkk
+...kgGsssssskmmmkssssssGkksSSk..
+...kgGSsssssskkkssssssSGkkSSSk..
+...kgG.kSSsssssssssSSk.GkkcCck..
+......kbbbkSSSSSSSkbbbbk.kccCk..
+...kchcbbbbkSSSkbbbcchckkchcCk..
+..kchccccgbbbbbbbbbbbbbgcchcCk..
+.kchcccccgbwwwbwwwbwwbbgcchcCk..
+.kchcccccgbwbbbwbwbwbwbgcchccCk.
+.khccccCcgbwwwbwwwbwwbbgchcccCk.
+kchccccCcgbbbwbwbbbwbwbgchcccCk.
+kchcccCCcgbwwwbwbbbwbwbgchccccCk
+kchcccCccgbbbbbbbbbbbbbgchccccCk
+khcccCcccgbwbwbwwwbwwwbghcccccCk
+khcccCcccgbwbwbwbbbwbbbghccccCCk
+khccCcccCgbwbwbwbbbwwbbghccccCCk
+khccCcccCgbwbwbwbbbwbbbghcccCCCk
+khcCcccCCgbwwwbwwwbwwwbghcccCCCk
+khcCccCCCgbbbbbbbbbbbbbghccCCCCk
+kccCcCCCCgbbbbbbbbbbbbbgccCCCCCk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+"""
+
+[[frames]]
+name = "open-2"
+rows = """
+..........k..k...k..............
+.........kgkkgk.kgk.............
+........kggkggkkggk.k...........
+.....k.kgggggggggggkgk..........
+.....kkgggggggggggggggk.........
+....kggggGgggggggggGgggk........
+...kgggGgggggGggggggGggk........
+...kggGggggggGGgggggGgGgk.......
+...kgGggsgggGsggggGgsggGk.......
+...kgGgsssgGsssgGssssgsGk.......
+...kgGsssssssssssssssssGk.......
+...kgGsskkksssssskkksssGk.......
+...kgGsskeekssssskeekssGk.......
+...kgGsskewkssssskewkssGk.kkkkkk
+...kgGssskkssssssskksssGkksssssk
+...kgGsssssskkkkkssssssGkksskkkk
+...kgGsssssskmmmkssssssGkksSSk..
+...kgGSsssssskkkssssssSGkkSSSk..
+...kgG.kSSsssssssssSSk.GkkcCck..
+......kbbbkSSSSSSSkbbbbk.kccCk..
+...kchcbbbbkSSSkbbbcchckkchcCk..
+..kchccccgbbbbbbbbbbbbbgcchcCk..
+.kchcccccgbwwwbwwwbwwbbgcchcCk..
+.kchcccccgbwbbbwbwbwbwbgcchccCk.
+.khccccCcgbwwwbwwwbwwbbgchcccCk.
+kchccccCcgbbbwbwbbbwbwbgchcccCk.
+kchcccCCcgbwwwbwbbbwbwbgchccccCk
+kchcccCccgbbbbbbbbbbbbbgchccccCk
+khcccCcccgbwbwbwwwbwwwbghcccccCk
+khcccCcccgbwbwbwbbbwbbbghccccCCk
+khccCcccCgbwbwbwbbbwwbbghccccCCk
+khccCcccCgbwbwbwbbbwbbbghcccCCCk
+khcCcccCCgbwwwbwwwbwwwbghcccCCCk
+khcCccCCCgbbbbbbbbbbbbbghccCCCCk
+kccCcCCCCgbbbbbbbbbbbbbgccCCCCCk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+"""
+
+[[frames]]
+name = "wink-1"
 rows = """
 ..........k..k...k..............
 .........kgkkgk.kgk.............
@@ -38,16 +121,61 @@ rows = """
 ...kgGSsssssskkkssssssSGkkSSSk..
 ...kgG.kSSsssssssssSSk.GkkcCck..
 ......kbbbkSSSSSSSkbbbbk.kccCk..
-....kbbbbbbkSSSkbbbbbbbkkcccCk..
-...kcccckbbbbbbbbbbbbbkccccCk...
-..kcccCccgkbbbbbbbbbbkccccCk....
-..kccCcccgkbbbbbbbbbkccccCk.....
-.kcccCcccgkbbbbbbbbbkcCccCk.....
-.kccCccccgkbwbwbwbwbkcCccCk.....
-.kccCccccgkbbbbbbbbbkcCccCk.....
-.kcCcccccgkbbbbbbbbbkccCcccCk...
-kccCccccCgkbbbbbbbbbkccCcccCk...
-kccCcccCCgkbbbbbbbbbbkcCccccCk..
-kcCcccCCCgkbbbbbbbbbbkccCcccCk..
-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.
+...kchcbbbbkSSSkbbbcchckkchcCk..
+..kchccccgbbbbbbbbbbbbbgcchcCk..
+.kchcccccgbwwwbwwwbwwbbgcchcCk..
+.kchcccccgbwbbbwbwbwbwbgcchccCk.
+.khccccCcgbwwwbwwwbwwbbgchcccCk.
+kchccccCcgbbbwbwbbbwbwbgchcccCk.
+kchcccCCcgbwwwbwbbbwbwbgchccccCk
+kchcccCccgbbbbbbbbbbbbbgchccccCk
+khcccCcccgbwbwbwwwbwwwbghcccccCk
+khcccCcccgbwbwbwbbbwbbbghccccCCk
+khccCcccCgbwbwbwbbbwwbbghccccCCk
+khccCcccCgbwbwbwbbbwbbbghcccCCCk
+khcCcccCCgbwwwbwwwbwwwbghcccCCCk
+khcCccCCCgbbbbbbbbbbbbbghccCCCCk
+kccCcCCCCgbbbbbbbbbbbbbgccCCCCCk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+"""
+
+[[frames]]
+name = "wink-2"
+rows = """
+..........k..k...k..............
+.........kgkkgk.kgk.............
+........kggkggkkggk.k...........
+.....k.kgggggggggggkgk..........
+.....kkgggggggggggggggk.........
+....kggggGgggggggggGgggk........
+...kgggGgggggGggggggGggk........
+...kggGggggggGGgggggGgGgk.......
+...kgGggsgggGsggggGgsggGk.......
+...kgGgsssgGsssgGssssgsGk.......
+...kgGsssssssssssssssssGk.......
+...kgGsskkksssssskkksssGk.......
+...kgGsskeekssssssskkssGk.......
+...kgGsskewksssssskssksGk.kkkkkk
+...kgGssskkssssssssssssGkksssssk
+...kgGsssssskkkkkssssssGkksskkkk
+...kgGsssssskmmmkssssssGkksSSk..
+...kgGSsssssskkkssssssSGkkSSSk..
+...kgG.kSSsssssssssSSk.GkkcCck..
+......kbbbkSSSSSSSkbbbbk.kccCk..
+...kchcbbbbkSSSkbbbcchckkchcCk..
+..kchccccgbbbbbbbbbbbbbgcchcCk..
+.kchcccccgbwwwbwwwbwwbbgcchcCk..
+.kchcccccgbwbbbwbwbwbwbgcchccCk.
+.khccccCcgbwwwbwwwbwwbbgchcccCk.
+kchccccCcgbbbwbwbbbwbwbgchcccCk.
+kchcccCCcgbwwwbwbbbwbwbgchccccCk
+kchcccCccgbbbbbbbbbbbbbgchccccCk
+khcccCcccgbwbwbwwwbwwwbghcccccCk
+khcccCcccgbwbwbwbbbwbbbghccccCCk
+khccCcccCgbwbwbwbbbwwbbghccccCCk
+khccCcccCgbwbwbwbbbwbbbghcccCCCk
+khcCcccCCgbwwwbwwwbwwwbghcccCCCk
+khcCccCCCgbbbbbbbbbbbbbghccCCCCk
+kccCcCCCCgbbbbbbbbbbbbbgccCCCCCk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
 """
