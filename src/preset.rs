@@ -1,3 +1,6 @@
+use crate::spec::Sprite;
+use crate::text::Mask;
+
 #[derive(Debug)]
 pub struct Preset {
     pub name: &'static str,
@@ -59,32 +62,181 @@ pub fn find(name: &str) -> Result<&'static Preset, String> {
     })
 }
 
-/// Largest whole-number scale that keeps the sprite inside the safe area.
-pub fn fit_scale(sprite_w: usize, sprite_h: usize, preset: &Preset) -> usize {
-    (preset.safe_w / sprite_w)
-        .min(preset.safe_h / sprite_h)
-        .max(1)
+// Blank sprite pixels between the sprite and its title.
+const TITLE_GAP: usize = 3;
+
+/// Where the sprite and title go on the canvas, in canvas pixels.
+#[derive(Debug, PartialEq)]
+pub struct Layout {
+    pub scale: usize,
+    pub sprite_at: (usize, usize),
+    pub title_at: Option<(usize, usize)>,
 }
 
-/// Fills the preset canvas with `background` and draws the already scaled
-/// `frame` (`w` x `h` RGBA) in the middle, blending see-through pixels.
-pub fn compose(frame: &[u8], w: usize, h: usize, preset: &Preset, background: [u8; 4]) -> Vec<u8> {
-    let mut out = background.repeat(preset.width * preset.height);
-    let left = preset.width.saturating_sub(w) / 2;
-    let top = preset.height.saturating_sub(h) / 2;
-    for y in 0..h.min(preset.height) {
-        for x in 0..w.min(preset.width) {
-            let src = &frame[(y * w + x) * 4..][..4];
-            let at = ((top + y) * preset.width + left + x) * 4;
-            let dst = &mut out[at..at + 4];
-            let blended = over(
-                [src[0], src[1], src[2], src[3]],
-                [dst[0], dst[1], dst[2], dst[3]],
+/// Stacks the sprite over its title, picks the largest whole-number scale that
+/// fits the safe area and centres the stack. Sprite and title share one scale,
+/// so letter pixels match sprite pixels.
+pub fn layout(
+    sprite_w: usize,
+    sprite_h: usize,
+    title: Option<&Mask>,
+    preset: &Preset,
+) -> Result<Layout, String> {
+    let (title_w, title_h) = title.map_or((0, 0), |m| (m.width, TITLE_GAP + m.height));
+    let block_w = sprite_w.max(title_w);
+    let block_h = sprite_h + title_h;
+    if block_w > preset.safe_w || block_h > preset.safe_h {
+        return Err(format!(
+            "sprite and title need {block_w}x{block_h} pixels, but {} fits {}x{}: shorten the title",
+            preset.name, preset.safe_w, preset.safe_h
+        ));
+    }
+    let scale = (preset.safe_w / block_w).min(preset.safe_h / block_h);
+    let left = (preset.width - block_w * scale) / 2;
+    let top = (preset.height - block_h * scale) / 2;
+    let centred = |w: usize| left + (block_w - w) / 2 * scale;
+    Ok(Layout {
+        scale,
+        sprite_at: (centred(sprite_w), top),
+        title_at: title.map(|m| (centred(m.width), top + (sprite_h + TITLE_GAP) * scale)),
+    })
+}
+
+/// RGBA canvas for one frame, see-through pixels blended over the background.
+pub fn png_canvas(
+    sprite: &Sprite,
+    frame: usize,
+    title: Option<&Mask>,
+    layout: &Layout,
+    preset: &Preset,
+) -> Vec<u8> {
+    let mut canvas = vec![sprite.background; preset.width * preset.height];
+    let pixels = &sprite.frames[frame].pixels;
+    blit(
+        &mut canvas,
+        preset.width,
+        layout.sprite_at,
+        layout.scale,
+        sprite.width,
+        sprite.height,
+        |dst, i| {
+            *dst = over(sprite.palette[pixels[i] as usize].rgba, *dst);
+        },
+    );
+    if let (Some(mask), Some(at)) = (title, layout.title_at) {
+        blit(
+            &mut canvas,
+            preset.width,
+            at,
+            layout.scale,
+            mask.width,
+            mask.height,
+            |dst, i| {
+                if mask.bits[i] {
+                    *dst = over(sprite.title_colour, *dst);
+                }
+            },
+        );
+    }
+    canvas.into_iter().flatten().collect()
+}
+
+/// Indexed GIF frames for a preset: (colours, transparent index, frames).
+pub struct GifCanvas {
+    pub colours: Vec<[u8; 4]>,
+    pub transparent: Option<usize>,
+    pub frames: Vec<Vec<u8>>,
+}
+
+/// GIF pixels are on or off, so see-through sprite pixels show the background
+/// and half-transparent colours aren't blended.
+pub fn gif_canvas(
+    sprite: &Sprite,
+    title: Option<&Mask>,
+    layout: &Layout,
+    preset: &Preset,
+) -> Result<GifCanvas, String> {
+    let see_through = |c: [u8; 4]| c[3] < 128;
+    let mut colours: Vec<[u8; 4]> = sprite.palette.iter().map(|s| s.rgba).collect();
+    let mut slot = |colour: [u8; 4]| {
+        let existing = colours
+            .iter()
+            .position(|&c| c == colour || see_through(c) && see_through(colour));
+        existing.unwrap_or_else(|| {
+            colours.push(colour);
+            colours.len() - 1
+        })
+    };
+    let background = slot(sprite.background);
+    let title_index = title.map(|_| slot(sprite.title_colour));
+    if colours.len() > 256 {
+        return Err(format!(
+            "a GIF holds 256 colours, but the palette plus background and title colour need {}",
+            colours.len()
+        ));
+    }
+
+    let frames = sprite
+        .frames
+        .iter()
+        .map(|frame| {
+            let mut canvas = vec![background as u8; preset.width * preset.height];
+            blit(
+                &mut canvas,
+                preset.width,
+                layout.sprite_at,
+                layout.scale,
+                sprite.width,
+                sprite.height,
+                |dst, i| {
+                    let index = frame.pixels[i];
+                    if !see_through(colours[index as usize]) {
+                        *dst = index;
+                    }
+                },
             );
-            dst.copy_from_slice(&blended);
+            if let (Some(mask), Some(at), Some(index)) = (title, layout.title_at, title_index) {
+                blit(
+                    &mut canvas,
+                    preset.width,
+                    at,
+                    layout.scale,
+                    mask.width,
+                    mask.height,
+                    |dst, i| {
+                        if mask.bits[i] {
+                            *dst = index as u8;
+                        }
+                    },
+                );
+            }
+            canvas
+        })
+        .collect();
+    Ok(GifCanvas {
+        transparent: see_through(sprite.background).then_some(background),
+        colours,
+        frames,
+    })
+}
+
+/// Draws a `src_w` x `src_h` source at `at`, each source pixel as a
+/// `scale` x `scale` block. `put` gets the canvas pixel and the source index.
+fn blit<T>(
+    canvas: &mut [T],
+    canvas_w: usize,
+    at: (usize, usize),
+    scale: usize,
+    src_w: usize,
+    src_h: usize,
+    mut put: impl FnMut(&mut T, usize),
+) {
+    for y in 0..src_h * scale {
+        for x in 0..src_w * scale {
+            let source = (y / scale) * src_w + x / scale;
+            put(&mut canvas[(at.1 + y) * canvas_w + at.0 + x], source);
         }
     }
-    out
 }
 
 /// Standard "source over destination" alpha blend.
@@ -105,6 +257,15 @@ fn over(src: [u8; 4], dst: [u8; 4]) -> [u8; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::spec::parse;
+    use crate::text::title_mask;
+
+    fn dot(background: &str) -> Sprite {
+        parse(&format!(
+            "size = [2, 1]\nbackground = \"{background}\"\n[palette]\n\".\" = \"transparent\"\n\"r\" = \"#ff0000\"\n\"h\" = \"#ffffff80\"\n[[frames]]\nrows = \"rh\"\n[[frames]]\nrows = \".r\"\n"
+        ))
+        .unwrap()
+    }
 
     #[test]
     fn finds_presets_by_name() {
@@ -115,38 +276,89 @@ mod tests {
     }
 
     #[test]
-    fn fit_scale_uses_the_tighter_side_of_the_safe_area() {
+    fn layout_uses_the_tighter_side_of_the_safe_area() {
+        let scale = |w, h, name| layout(w, h, None, find(name).unwrap()).unwrap().scale;
         // Banner safe height 423 limits a 32x32 sprite to 13.
-        assert_eq!(fit_scale(32, 32, find("youtube-banner").unwrap()), 13);
+        assert_eq!(scale(32, 32, "youtube-banner"), 13);
         // Profile keeps the sprite inside the circle: 566 / 32 = 17.
-        assert_eq!(fit_scale(32, 32, find("profile").unwrap()), 17);
+        assert_eq!(scale(32, 32, "profile"), 17);
         // A4 keeps a 10% margin: (2480 * 4/5) / 32 = 62.
-        assert_eq!(fit_scale(32, 36, find("a4").unwrap()), 62);
-        assert_eq!(fit_scale(256, 256, find("x-header").unwrap()), 1);
+        assert_eq!(scale(32, 36, "a4"), 62);
+        assert_eq!(scale(256, 256, "x-header"), 1);
     }
 
     #[test]
-    fn compose_centres_the_frame_on_the_background() {
-        let tiny = framed("tiny", 4, 3, "");
-        let red = [255, 0, 0, 255];
-        let bg = [0, 0, 255, 255];
-        let out = compose(&red.repeat(2), 2, 1, &tiny, bg);
-        assert_eq!(out.len(), 4 * 3 * 4);
+    fn layout_centres_sprite_and_puts_the_title_under_it() {
+        let canvas = framed("box", 100, 100, "");
+        let title = Mask {
+            width: 6,
+            height: 2,
+            bits: vec![true; 12],
+        };
+        // Stack is 6 wide and 4 + 3 + 2 = 9 tall, so scale 80 / 9 = 8.
+        let lay = layout(4, 4, Some(&title), &canvas).unwrap();
+        assert_eq!(lay.scale, 8);
+        assert_eq!(lay.sprite_at, (26 + 8, 14));
+        assert_eq!(lay.title_at, Some((26, 14 + 7 * 8)));
+    }
+
+    #[test]
+    fn layout_rejects_a_title_wider_than_the_safe_area() {
+        let long = title_mask(&"W".repeat(120)).unwrap();
+        let err = layout(16, 16, Some(&long), find("profile").unwrap()).unwrap_err();
+        assert!(err.contains("shorten the title"), "{err}");
+    }
+
+    #[test]
+    fn png_canvas_blends_over_the_background() {
+        let sprite = dot("#000000");
+        let canvas = framed("tiny", 4, 3, "");
+        let lay = Layout {
+            scale: 1,
+            sprite_at: (1, 1),
+            title_at: None,
+        };
+        let out = png_canvas(&sprite, 0, None, &lay, &canvas);
         let px = |x: usize, y: usize| &out[(y * 4 + x) * 4..][..4];
-        assert_eq!(px(1, 1), red);
-        assert_eq!(px(2, 1), red);
-        assert_eq!(px(0, 1), bg);
-        assert_eq!(px(1, 0), bg);
+        assert_eq!(px(1, 1), [255, 0, 0, 255]);
+        assert_eq!(px(2, 1), [128, 128, 128, 255]);
+        assert_eq!(px(0, 0), [0, 0, 0, 255]);
     }
 
     #[test]
-    fn compose_blends_see_through_pixels() {
-        let one = framed("one", 1, 1, "");
-        assert_eq!(
-            compose(&[0, 0, 0, 0], 1, 1, &one, [9, 9, 9, 255]),
-            [9, 9, 9, 255]
-        );
-        let half = compose(&[255, 255, 255, 128], 1, 1, &one, [0, 0, 0, 255]);
-        assert_eq!(half, [128, 128, 128, 255]);
+    fn gif_canvas_adds_background_and_title_colours() {
+        let sprite = dot("#123456");
+        let canvas = framed("tiny", 4, 3, "");
+        let title = Mask {
+            width: 1,
+            height: 1,
+            bits: vec![true],
+        };
+        let lay = Layout {
+            scale: 1,
+            sprite_at: (0, 0),
+            title_at: Some((3, 2)),
+        };
+        let gif = gif_canvas(&sprite, Some(&title), &lay, &canvas).unwrap();
+        // Palette has 3 colours; background and white title get slots 3 and 4.
+        assert_eq!(gif.colours.len(), 5);
+        assert_eq!(gif.transparent, None);
+        // Frame 2: the see-through pixel shows the background, the red one is drawn.
+        assert_eq!(gif.frames[1][..2], [3, 1]);
+        assert_eq!(gif.frames[1][11], 4);
+    }
+
+    #[test]
+    fn gif_canvas_reuses_the_transparent_slot() {
+        let sprite = dot("transparent");
+        let canvas = framed("tiny", 2, 1, "");
+        let lay = Layout {
+            scale: 1,
+            sprite_at: (0, 0),
+            title_at: None,
+        };
+        let gif = gif_canvas(&sprite, None, &lay, &canvas).unwrap();
+        assert_eq!(gif.colours.len(), 3);
+        assert_eq!(gif.transparent, Some(0));
     }
 }

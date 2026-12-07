@@ -41,7 +41,13 @@
 - Problem: a 32x32 sprite has to fill a 2560x1440 banner or an A4 page.
 - Options: smooth resize to the exact size, raise the 256 px spec limit, whole-number scale on a background.
 - Choice: the largest whole-number scale that fits the preset's safe area, centred on the spec's `background`. Pixels stay square and sharp, and no image crate is needed.
-- Trade-off: the sprite rarely fills the canvas exactly, and there is no title text or scenery yet.
+- Trade-off: the sprite rarely fills the canvas exactly, and there is no scenery.
+
+## Titles use fontdue with a bundled pixel font
+- Problem: banners and posters need a name or title, and smooth text looks wrong next to pixel art.
+- Options: a hand-drawn alphabet in the code, or a font crate with an open-licensed pixel font.
+- Choice: `fontdue` with Silkscreen (SIL OFL) compiled into the binary. At 8 px every glyph pixel lands on a whole pixel, so the letters are as sharp as the sprite. Title and sprite share one scale, so their pixels match.
+- Trade-off: one more crate and a 32 KB font in the binary. Only the characters Silkscreen has can be used.
 
 ## Clean-room build
 rx (cloudhead/rx) is GPL-3.0. Only its public README and guide were allowed as a reference for ideas. None of its source was read or copied.

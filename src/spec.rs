@@ -57,9 +57,14 @@ pub struct Sprite {
     pub fps: Option<u16>,
     /// Canvas colour around the sprite when rendering to a preset size.
     pub background: [u8; 4],
+    /// Text drawn under the sprite in preset renders.
+    pub title: Option<String>,
+    pub title_colour: [u8; 4],
     pub palette: Vec<Swatch>,
     pub frames: Vec<Frame>,
 }
+
+pub const DEFAULT_TITLE_COLOUR: [u8; 4] = [255, 255, 255, 255];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -69,6 +74,8 @@ struct RawSpec {
     symmetry: Symmetry,
     fps: Option<u16>,
     background: Option<String>,
+    title: Option<String>,
+    title_colour: Option<String>,
     palette: toml::Table,
     frames: Vec<RawFrame>,
 }
@@ -98,12 +105,8 @@ pub fn parse(text: &str) -> Result<Sprite, String> {
         return Err("fps must be 1 or more".into());
     }
 
-    let background = match &raw.background {
-        Some(text) => parse_colour(text).ok_or_else(|| {
-            format!("background: \"{text}\" isn't a colour. Use \"#rrggbb\", \"#rrggbbaa\" or \"transparent\"")
-        })?,
-        None => [0, 0, 0, 0],
-    };
+    let background = optional_colour("background", &raw.background, [0, 0, 0, 0])?;
+    let title_colour = optional_colour("title_colour", &raw.title_colour, DEFAULT_TITLE_COLOUR)?;
     let palette = parse_palette(&raw.palette)?;
     if raw.frames.is_empty() {
         return Err("add at least one [[frames]] entry".into());
@@ -127,9 +130,24 @@ pub fn parse(text: &str) -> Result<Sprite, String> {
         symmetry: raw.symmetry,
         fps: raw.fps,
         background,
+        title: raw.title,
+        title_colour,
         palette,
         frames,
     })
+}
+
+fn optional_colour(
+    field: &str,
+    text: &Option<String>,
+    default: [u8; 4],
+) -> Result<[u8; 4], String> {
+    match text {
+        Some(text) => parse_colour(text).ok_or_else(|| {
+            format!("{field}: \"{text}\" isn't a colour. Use \"#rrggbb\", \"#rrggbbaa\" or \"transparent\"")
+        }),
+        None => Ok(default),
+    }
 }
 
 /// Size of the part the rows describe; the rest is mirrored.
@@ -282,6 +300,16 @@ pub fn to_toml(sprite: &Sprite) -> String {
     }
     if sprite.background[3] != 0 {
         let _ = writeln!(out, "background = \"{}\"", colour_text(sprite.background));
+    }
+    if let Some(title) = &sprite.title {
+        let _ = writeln!(out, "title = \"{}\"", escape(title));
+    }
+    if sprite.title_colour != DEFAULT_TITLE_COLOUR {
+        let _ = writeln!(
+            out,
+            "title_colour = \"{}\"",
+            colour_text(sprite.title_colour)
+        );
     }
 
     out.push_str("\n[palette]\n");
@@ -441,8 +469,24 @@ g..g
     }
 
     #[test]
-    fn round_trips_background() {
-        let sprite = parse(&format!("background = \"#102030\"\n{SLIME}")).unwrap();
+    fn parses_title_with_white_default() {
+        let sprite = parse(&format!("title = \"Slime\"\n{SLIME}")).unwrap();
+        assert_eq!(sprite.title.as_deref(), Some("Slime"));
+        assert_eq!(sprite.title_colour, DEFAULT_TITLE_COLOUR);
+        let err = parse(&format!("title_colour = \"red\"\n{SLIME}")).unwrap_err();
+        assert!(
+            err.starts_with("title_colour: \"red\" isn't a colour"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn round_trips_background_and_title() {
+        let sprite = parse(&format!(
+            "background = \"#102030\"\ntitle = \"Say \\\"hi\\\"\"\ntitle_colour = \"#ffcd75\"\n{SLIME}"
+        ))
+        .unwrap();
+        assert_eq!(sprite.title.as_deref(), Some("Say \"hi\""));
         assert_eq!(parse(&to_toml(&sprite)).unwrap(), sprite);
     }
 

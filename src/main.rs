@@ -1,5 +1,5 @@
 use spritegen::editor::Editor;
-use spritegen::{preset, render, spec, window};
+use spritegen::{preset, render, spec, text, window};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -8,7 +8,7 @@ Usage:
   spritegen check  <spec.toml>
   spritegen render <spec.toml> -o <out.png>   [--scale N | --preset NAME]   first frame
   spritegen sheet  <spec.toml> -o <sheet.png> [--scale N]   all frames in one row
-  spritegen gif    <spec.toml> -o <anim.gif>  [--scale N]
+  spritegen gif    <spec.toml> -o <anim.gif>  [--scale N | --preset NAME]
   spritegen edit   <spec.toml>
   spritegen presets                           list the --preset sizes";
 
@@ -76,8 +76,8 @@ fn parse_args(raw: Vec<String>) -> Result<Args, String> {
         if scale.is_some() {
             return Err("use --preset or --scale, not both: the preset picks the scale".into());
         }
-        if command != "render" {
-            return Err(format!("--preset works with render only, not {command}"));
+        if command != "render" && command != "gif" {
+            return Err(format!("--preset works with render and gif, not {command}"));
         }
     }
     Ok(Args {
@@ -91,6 +91,9 @@ fn parse_args(raw: Vec<String>) -> Result<Args, String> {
 
 fn run(args: Args) -> Result<(), String> {
     let sprite = spec::load(&args.spec)?;
+    if let Some(canvas) = args.preset {
+        return run_preset(&args, &sprite, canvas);
+    }
     match args.command.as_str() {
         "check" => {
             println!(
@@ -99,27 +102,6 @@ fn run(args: Args) -> Result<(), String> {
                 sprite.height,
                 sprite.frames.len(),
                 sprite.palette.len()
-            );
-            Ok(())
-        }
-        "render" if args.preset.is_some() => {
-            let out = out_path(&args)?;
-            let canvas = args.preset.unwrap();
-            let scale = preset::fit_scale(sprite.width, sprite.height, canvas);
-            let frame = render::frame_rgba(&sprite, 0, scale);
-            let rgba = preset::compose(
-                &frame,
-                sprite.width * scale,
-                sprite.height * scale,
-                canvas,
-                sprite.background,
-            );
-            render::write_png(&out, canvas.width, canvas.height, &rgba)?;
-            println!(
-                "wrote {} ({}x{}, scale {scale})",
-                out.display(),
-                canvas.width,
-                canvas.height
             );
             Ok(())
         }
@@ -154,6 +136,35 @@ fn run(args: Args) -> Result<(), String> {
         }
         other => Err(format!("unknown command \"{other}\"\n\n{USAGE}")),
     }
+}
+
+fn run_preset(args: &Args, sprite: &spec::Sprite, canvas: &preset::Preset) -> Result<(), String> {
+    let out = out_path(args)?;
+    let title = sprite.title.as_deref().map(text::title_mask).transpose()?;
+    let layout = preset::layout(sprite.width, sprite.height, title.as_ref(), canvas)?;
+    let size = (canvas.width, canvas.height);
+    if args.command == "gif" {
+        let gif = preset::gif_canvas(sprite, title.as_ref(), &layout, canvas)?;
+        render::write_gif_frames(
+            &out,
+            size,
+            &gif.colours,
+            gif.transparent,
+            sprite.fps,
+            &gif.frames,
+        )?;
+    } else {
+        let rgba = preset::png_canvas(sprite, 0, title.as_ref(), &layout, canvas);
+        render::write_png(&out, canvas.width, canvas.height, &rgba)?;
+    }
+    println!(
+        "wrote {} ({}x{}, scale {})",
+        out.display(),
+        canvas.width,
+        canvas.height,
+        layout.scale
+    );
+    Ok(())
 }
 
 fn print_presets() {

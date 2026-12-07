@@ -49,7 +49,6 @@ pub fn write_png(path: &Path, width: usize, height: usize, rgba: &[u8]) -> Resul
 /// Animated, looping GIF. Colours with alpha under 128 become transparent,
 /// since GIF pixels are either fully opaque or fully see-through.
 pub fn write_gif(path: &Path, sprite: &Sprite, scale: usize) -> Result<(), String> {
-    let fail = |e: &dyn std::fmt::Display| format!("couldn't write {}: {e}", path.display());
     let transparent = sprite.palette.iter().position(|s| s.rgba[3] < 128);
     let remap: Vec<u8> = sprite
         .palette
@@ -60,34 +59,49 @@ pub fn write_gif(path: &Path, sprite: &Sprite, scale: usize) -> Result<(), Strin
             _ => i as u8,
         })
         .collect();
-    let colours: Vec<u8> = sprite
-        .palette
+    let colours: Vec<[u8; 4]> = sprite.palette.iter().map(|s| s.rgba).collect();
+    let frames: Vec<Vec<u8>> = sprite
+        .frames
         .iter()
-        .flat_map(|s| [s.rgba[0], s.rgba[1], s.rgba[2]])
+        .map(|frame| {
+            scaled_indices(&frame.pixels, sprite.width, sprite.height, scale)
+                .iter()
+                .map(|&i| remap[i as usize])
+                .collect()
+        })
         .collect();
+    let size = (sprite.width * scale, sprite.height * scale);
+    write_gif_frames(path, size, &colours, transparent, sprite.fps, &frames)
+}
 
-    let width = (sprite.width * scale) as u16;
-    let height = (sprite.height * scale) as u16;
-    let delay = 100 / sprite.fps.unwrap_or(DEFAULT_FPS).min(100);
+/// Writes frames of palette indices as a looping GIF.
+pub fn write_gif_frames(
+    path: &Path,
+    (width, height): (usize, usize),
+    colours: &[[u8; 4]],
+    transparent: Option<usize>,
+    fps: Option<u16>,
+    frames: &[Vec<u8>],
+) -> Result<(), String> {
+    let fail = |e: &dyn std::fmt::Display| format!("couldn't write {}: {e}", path.display());
+    let rgb: Vec<u8> = colours.iter().flat_map(|c| [c[0], c[1], c[2]]).collect();
+    let (width, height) = (width as u16, height as u16);
+    let delay = 100 / fps.unwrap_or(DEFAULT_FPS).min(100);
 
     let file = File::create(path).map_err(|e| fail(&e))?;
     let mut encoder =
-        gif::Encoder::new(BufWriter::new(file), width, height, &colours).map_err(|e| fail(&e))?;
+        gif::Encoder::new(BufWriter::new(file), width, height, &rgb).map_err(|e| fail(&e))?;
     encoder
         .set_repeat(gif::Repeat::Infinite)
         .map_err(|e| fail(&e))?;
-    for frame in &sprite.frames {
-        let indices: Vec<u8> = scaled_indices(&frame.pixels, sprite.width, sprite.height, scale)
-            .iter()
-            .map(|&i| remap[i as usize])
-            .collect();
+    for indices in frames {
         let gif_frame = gif::Frame {
             width,
             height,
             delay,
             transparent: transparent.map(|t| t as u8),
             dispose: gif::DisposalMethod::Background,
-            buffer: Cow::Owned(indices),
+            buffer: Cow::Borrowed(indices),
             ..gif::Frame::default()
         };
         encoder.write_frame(&gif_frame).map_err(|e| fail(&e))?;

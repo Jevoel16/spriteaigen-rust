@@ -7,6 +7,8 @@ size = [12, 10]          # width, height in pixels, 1 to 256 each
 symmetry = "horizontal"  # optional: none (default), horizontal, vertical, both
 fps = 4                  # optional, GIF speed, default 8
 background = "#1a1c2c"   # optional, canvas colour for --preset, default transparent
+title = "Slime King"     # optional, text under the sprite in --preset output
+title_colour = "#ffcd75" # optional, default white
 
 [palette]                # one character per colour, in the order you want
 "." = "transparent"
@@ -49,7 +51,11 @@ For an odd width the middle column is shared, so a 5-wide sprite has 3-character
 
 ## Presets
 
-`render --preset NAME` writes the first frame on a fixed-size canvas. It picks the largest whole-number scale that fits the preset's safe area, centres the sprite and fills the rest with `background`. `spritegen presets` prints the list. `--preset` can't be combined with `--scale`, and only works with `render`.
+`render --preset NAME` writes the first frame on a fixed-size canvas, and `gif --preset NAME` writes every frame, for animated avatars. spritegen picks the largest whole-number scale that fits the preset's safe area, centres the sprite and fills the rest with `background`. `spritegen presets` prints the list. `--preset` can't be combined with `--scale`, and doesn't work with `sheet` or `edit`.
+
+With `title`, the text goes under the sprite, 3 sprite pixels below it. Sprite and title share one scale, so the letters are drawn in the same pixel size as the sprite. A title too long for the preset is an error. The font is [Silkscreen](https://github.com/googlefonts/silkscreen) (SIL Open Font License, in `assets/fonts/`), which covers Latin letters, digits and common punctuation. `title` is ignored without `--preset`.
+
+Preset GIFs use the palette plus `background` and `title_colour`, so a palette with more than 254 colours doesn't fit. As in any GIF, see-through pixels show the background and half-transparent colours are not blended.
 
 | preset | canvas | sprite fits in |
 |---|---|---|

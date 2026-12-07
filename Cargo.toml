@@ -9,6 +9,7 @@ repository = "https://github.com/Jevoel16/spriteaigen-rust"
 publish = false
 
 [dependencies]
+fontdue = "0.9.5"
 gif = "0.14.2"
 minifb = "0.29.0"
 png = "0.18.1"
