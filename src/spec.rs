@@ -55,6 +55,8 @@ pub struct Sprite {
     pub height: usize,
     pub symmetry: Symmetry,
     pub fps: Option<u16>,
+    /// Canvas colour around the sprite when rendering to a preset size.
+    pub background: [u8; 4],
     pub palette: Vec<Swatch>,
     pub frames: Vec<Frame>,
 }
@@ -66,6 +68,7 @@ struct RawSpec {
     #[serde(default)]
     symmetry: Symmetry,
     fps: Option<u16>,
+    background: Option<String>,
     palette: toml::Table,
     frames: Vec<RawFrame>,
 }
@@ -95,6 +98,12 @@ pub fn parse(text: &str) -> Result<Sprite, String> {
         return Err("fps must be 1 or more".into());
     }
 
+    let background = match &raw.background {
+        Some(text) => parse_colour(text).ok_or_else(|| {
+            format!("background: \"{text}\" isn't a colour. Use \"#rrggbb\", \"#rrggbbaa\" or \"transparent\"")
+        })?,
+        None => [0, 0, 0, 0],
+    };
     let palette = parse_palette(&raw.palette)?;
     if raw.frames.is_empty() {
         return Err("add at least one [[frames]] entry".into());
@@ -117,6 +126,7 @@ pub fn parse(text: &str) -> Result<Sprite, String> {
         height,
         symmetry: raw.symmetry,
         fps: raw.fps,
+        background,
         palette,
         frames,
     })
@@ -270,6 +280,9 @@ pub fn to_toml(sprite: &Sprite) -> String {
     if let Some(fps) = sprite.fps {
         let _ = writeln!(out, "fps = {fps}");
     }
+    if sprite.background[3] != 0 {
+        let _ = writeln!(out, "background = \"{}\"", colour_text(sprite.background));
+    }
 
     out.push_str("\n[palette]\n");
     for swatch in &sprite.palette {
@@ -413,6 +426,24 @@ g..g
     fn rejects_zero_fps() {
         let err = parse(&format!("fps = 0\n{SLIME}")).unwrap_err();
         assert_eq!(err, "fps must be 1 or more");
+    }
+
+    #[test]
+    fn parses_background_and_defaults_to_transparent() {
+        assert_eq!(parse(SLIME).unwrap().background, [0, 0, 0, 0]);
+        let sprite = parse(&format!("background = \"#102030\"\n{SLIME}")).unwrap();
+        assert_eq!(sprite.background, [0x10, 0x20, 0x30, 255]);
+        let err = parse(&format!("background = \"blue\"\n{SLIME}")).unwrap_err();
+        assert!(
+            err.starts_with("background: \"blue\" isn't a colour"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn round_trips_background() {
+        let sprite = parse(&format!("background = \"#102030\"\n{SLIME}")).unwrap();
+        assert_eq!(parse(&to_toml(&sprite)).unwrap(), sprite);
     }
 
     #[test]

@@ -1,27 +1,33 @@
 use spritegen::editor::Editor;
-use spritegen::{render, spec, window};
+use spritegen::{preset, render, spec, window};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
 Usage:
   spritegen check  <spec.toml>
-  spritegen render <spec.toml> -o <out.png>   [--scale N]   first frame
+  spritegen render <spec.toml> -o <out.png>   [--scale N | --preset NAME]   first frame
   spritegen sheet  <spec.toml> -o <sheet.png> [--scale N]   all frames in one row
   spritegen gif    <spec.toml> -o <anim.gif>  [--scale N]
-  spritegen edit   <spec.toml>";
+  spritegen edit   <spec.toml>
+  spritegen presets                           list the --preset sizes";
 
 struct Args {
     command: String,
     spec: PathBuf,
     out: Option<PathBuf>,
     scale: usize,
+    preset: Option<&'static preset::Preset>,
 }
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args().skip(1).collect();
     if raw.is_empty() || raw.iter().any(|a| a == "-h" || a == "--help") {
         println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
+    if raw[0] == "presets" {
+        print_presets();
         return ExitCode::SUCCESS;
     }
     match parse_args(raw).and_then(run) {
@@ -38,7 +44,8 @@ fn parse_args(raw: Vec<String>) -> Result<Args, String> {
     let command = iter.next().unwrap_or_default();
     let mut spec = None;
     let mut out = None;
-    let mut scale = 1;
+    let mut scale = None;
+    let mut preset = None;
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "-o" | "--out" => {
@@ -46,11 +53,18 @@ fn parse_args(raw: Vec<String>) -> Result<Args, String> {
             }
             "--scale" => {
                 let value = iter.next().ok_or("--scale needs a number")?;
-                scale = value
+                let n = value
                     .parse()
                     .ok()
                     .filter(|n| (1..=64).contains(n))
                     .ok_or_else(|| format!("--scale must be 1 to 64, got \"{value}\""))?;
+                scale = Some(n);
+            }
+            "--preset" => {
+                let name = iter
+                    .next()
+                    .ok_or("--preset needs a name, see `spritegen presets`")?;
+                preset = Some(preset::find(&name)?);
             }
             _ if arg.starts_with('-') => return Err(format!("unknown option {arg}\n\n{USAGE}")),
             _ if spec.is_none() => spec = Some(PathBuf::from(arg)),
@@ -58,11 +72,20 @@ fn parse_args(raw: Vec<String>) -> Result<Args, String> {
         }
     }
     let spec = spec.ok_or_else(|| format!("{command} needs a spec file\n\n{USAGE}"))?;
+    if preset.is_some() {
+        if scale.is_some() {
+            return Err("use --preset or --scale, not both: the preset picks the scale".into());
+        }
+        if command != "render" {
+            return Err(format!("--preset works with render only, not {command}"));
+        }
+    }
     Ok(Args {
         command,
         spec,
         out,
-        scale,
+        scale: scale.unwrap_or(1),
+        preset,
     })
 }
 
@@ -76,6 +99,27 @@ fn run(args: Args) -> Result<(), String> {
                 sprite.height,
                 sprite.frames.len(),
                 sprite.palette.len()
+            );
+            Ok(())
+        }
+        "render" if args.preset.is_some() => {
+            let out = out_path(&args)?;
+            let canvas = args.preset.unwrap();
+            let scale = preset::fit_scale(sprite.width, sprite.height, canvas);
+            let frame = render::frame_rgba(&sprite, 0, scale);
+            let rgba = preset::compose(
+                &frame,
+                sprite.width * scale,
+                sprite.height * scale,
+                canvas,
+                sprite.background,
+            );
+            render::write_png(&out, canvas.width, canvas.height, &rgba)?;
+            println!(
+                "wrote {} ({}x{}, scale {scale})",
+                out.display(),
+                canvas.width,
+                canvas.height
             );
             Ok(())
         }
@@ -109,6 +153,13 @@ fn run(args: Args) -> Result<(), String> {
             window::run(&args.spec, Editor::new(sprite, zoom))
         }
         other => Err(format!("unknown command \"{other}\"\n\n{USAGE}")),
+    }
+}
+
+fn print_presets() {
+    for p in preset::PRESETS {
+        let size = format!("{}x{}", p.width, p.height);
+        println!("{:<20}{size:<11}{}", p.name, p.note);
     }
 }
 

@@ -6,6 +6,7 @@ A spec is a TOML file. This one is cut down from `examples/slime.toml`:
 size = [12, 10]          # width, height in pixels, 1 to 256 each
 symmetry = "horizontal"  # optional: none (default), horizontal, vertical, both
 fps = 4                  # optional, GIF speed, default 8
+background = "#1a1c2c"   # optional, canvas colour for --preset, default transparent
 
 [palette]                # one character per colour, in the order you want
 "." = "transparent"
@@ -45,6 +46,23 @@ For an odd width the middle column is shared, so a 5-wide sprite has 3-character
 - `render` writes the first frame. `sheet` puts every frame in one row, left to right.
 - GIF pixels are either opaque or see-through, so colours with alpha below 128 become transparent in GIFs. PNGs keep the alpha.
 - `--scale N` (1 to 64) draws each pixel as an N x N block.
+
+## Presets
+
+`render --preset NAME` writes the first frame on a fixed-size canvas. It picks the largest whole-number scale that fits the preset's safe area, centres the sprite and fills the rest with `background`. `spritegen presets` prints the list. `--preset` can't be combined with `--scale`, and only works with `render`.
+
+| preset | canvas | sprite fits in |
+|---|---|---|
+| `youtube-banner` | 2560x1440 | 1546x423, the part every device shows |
+| `youtube-thumbnail` | 1280x720 | 80% of the canvas |
+| `profile` | 800x800 | 566x566, inside the circle crop |
+| `instagram-square` | 1080x1080 | 80% of the canvas |
+| `instagram-portrait` | 1080x1350 | 80% of the canvas |
+| `x-header` | 1500x500 | 80% of the canvas |
+| `wallpaper` | 1080x1920 | 80% of the canvas |
+| `a4` | 2480x3508 (300 dpi) | 80% of the canvas |
+| `a3` | 3508x4961 (300 dpi) | 80% of the canvas |
+| `poster` | 2700x3600 (18x24 in, 150 dpi) | 80% of the canvas |
 
 ## Editor saves
 

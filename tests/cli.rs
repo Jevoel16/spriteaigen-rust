@@ -75,6 +75,62 @@ fn render_without_output_path_fails() {
 }
 
 #[test]
+fn render_with_preset_writes_the_preset_size() {
+    let dir = temp_dir("preset");
+    let png = dir.join("avatar.png");
+    let out = spritegen(&[
+        "render",
+        "examples/knight.toml",
+        "-o",
+        png.to_str().unwrap(),
+        "--preset",
+        "profile",
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let bytes = std::fs::read(&png).unwrap();
+    // IHDR width and height sit at bytes 16..24, big-endian.
+    assert_eq!(&bytes[16..24], &[0, 0, 3, 32, 0, 0, 3, 32]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn rejects_unknown_preset_and_preset_with_scale() {
+    let base = ["render", "examples/slime.toml", "-o", "x.png", "--preset"];
+    let out = spritegen(&[&base[..], &["billboard"]].concat());
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("unknown preset \"billboard\""));
+
+    let out = spritegen(&[&base[..], &["profile", "--scale", "2"]].concat());
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("not both"));
+
+    let out = spritegen(&[
+        "gif",
+        "examples/slime.toml",
+        "-o",
+        "x.gif",
+        "--preset",
+        "profile",
+    ]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("render only"));
+}
+
+#[test]
+fn presets_lists_the_sizes() {
+    let out = spritegen(&["presets"]);
+    assert!(out.status.success());
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("youtube-banner") && text.contains("2560x1440"),
+        "{text}"
+    );
+}
+
+#[test]
 fn rejects_bad_scale() {
     let out = spritegen(&[
         "render",

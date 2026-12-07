@@ -40,6 +40,7 @@ spritegen turns a small TOML file (size, palette, frames as rows of characters, 
 - Write a sprite as text: one character per pixel, one palette line per colour
 - Mirror the left half, the top half or both with `symmetry`
 - Export one frame, a sprite sheet of every frame, or a looping GIF
+- Render to ready-made sizes: YouTube banner and thumbnail, profile picture, social posts, wallpaper, A4, A3 and poster
 - `check` points at the exact frame, row and column of a mistake
 - Touch up in a window with pencil, eraser, fill, picker, zoom, grid and onion skin
 - Saves back to the same spec file, so the text stays the source
@@ -61,6 +62,7 @@ flowchart LR
   Parse --> Render[render.rs]
   Render --> PNG[PNG or sheet]
   Render --> GIF[GIF]
+  Render --> Preset[preset.rs: banner, avatar, poster sizes] --> PNG
   Parse --> Editor[editor.rs: tools and undo]
   Editor --> Window[window.rs: minifb]
   Window --> Render
@@ -87,9 +89,11 @@ spritegen render examples/slime.toml -o slime.png --scale 8
 spritegen sheet  examples/knight.toml -o knight-sheet.png --scale 8
 spritegen gif    examples/knight.toml -o knight.gif --scale 8
 spritegen edit   examples/knight.toml
+spritegen render examples/spruce.toml -o banner.png --preset youtube-banner
+spritegen presets
 ```
 
-`render` writes the first frame. The spec format is in [docs/spec.md](docs/spec.md).
+`render` writes the first frame. With `--preset` it scales the sprite to fit the chosen size and fills the rest with the spec's `background` colour. The spec format is in [docs/spec.md](docs/spec.md).
 
 <details><summary><b>Editor keys</b></summary>
 

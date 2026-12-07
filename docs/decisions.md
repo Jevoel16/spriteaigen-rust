@@ -37,5 +37,11 @@
 - Choice: fallible functions return `Result<T, String>` with a message that names the file, frame, row or column.
 - Trade-off: callers can't match on error types. Worth changing if something ever needs to recover from one kind.
 
+## Presets scale by whole numbers and centre the sprite
+- Problem: a 32x32 sprite has to fill a 2560x1440 banner or an A4 page.
+- Options: smooth resize to the exact size, raise the 256 px spec limit, whole-number scale on a background.
+- Choice: the largest whole-number scale that fits the preset's safe area, centred on the spec's `background`. Pixels stay square and sharp, and no image crate is needed.
+- Trade-off: the sprite rarely fills the canvas exactly, and there is no title text or scenery yet.
+
 ## Clean-room build
 rx (cloudhead/rx) is GPL-3.0. Only its public README and guide were allowed as a reference for ideas. None of its source was read or copied.
