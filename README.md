@@ -5,7 +5,7 @@
 
 <p align="center">
   <a href="https://github.com/Jevoel16/spriteaigen-rust/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Jevoel16/spriteaigen-rust/ci.yml?branch=main&label=CI&style=flat" alt="CI"></a>
-  <img src="https://img.shields.io/badge/version-0.1.0-informational?style=flat" alt="Version 0.1.0">
+  <img src="https://img.shields.io/badge/version-0.2.0-informational?style=flat" alt="Version 0.2.0">
   <img src="https://img.shields.io/badge/platform-Windows-blue?style=flat" alt="Platform: Windows">
   <img src="https://img.shields.io/badge/Rust-1.100-orange?style=flat" alt="Rust 1.100">
 </p>
